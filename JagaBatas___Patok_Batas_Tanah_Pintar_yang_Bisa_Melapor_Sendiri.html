@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JagaBatas — Patok Batas Tanah Pintar yang Bisa Melapor Sendiri</title>
+  <meta name="description" content="Patok batas tanah pintar dua bagian dengan kunci magnetik dan jaringan LoRaWAN yang mengirim peringatan seketika ke HP pemilik saat patok digeser, dicabut, atau tanah bergerak." />
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#163A2D',
+              DEFAULT: '#1F4E3D',
+              medium: '#2D6A54',
+              light: '#EBF3EF',
+              soft: '#F3F7F5',
+            },
+            accent: {
+              DEFAULT: '#E0A100',
+              hover: '#C78E00',
+              light: '#FEF7E0',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      color: #1A2421;
+      background-color: #FFFFFF;
+      overflow-x: hidden;
+    }
+
+    /* Hiasan Garis Kontur Topografi Halus */
+    .topo-bg-light {
+      background-color: #F3F7F5;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%231F4E3D' stroke-width='1.1' stroke-opacity='0.07'%3E%3Cpath d='M-50 80 C 80 20, 180 140, 320 90 C 460 40, 540 120, 650 70'/%3E%3Cpath d='M-50 150 C 90 95, 190 215, 330 160 C 470 105, 550 185, 650 135'/%3E%3Cpath d='M-50 225 C 110 175, 210 290, 350 230 C 490 170, 560 255, 650 205'/%3E%3Cpath d='M-50 305 C 120 265, 220 370, 360 305 C 500 240, 570 330, 650 280'/%3E%3Cpath d='M-50 390 C 100 355, 230 450, 370 385 C 510 320, 580 410, 650 365'/%3E%3Cpath d='M-50 480 C 90 440, 210 530, 355 470 C 500 410, 575 495, 650 455'/%3E%3Cpath d='M-50 565 C 105 520, 225 605, 370 550 C 515 495, 585 570, 650 535'/%3E%3Cellipse cx='430' cy='210' rx='110' ry='65' transform='rotate(-14 430 210)'/%3E%3Cellipse cx='430' cy='210' rx='72' ry='40' transform='rotate(-14 430 210)'/%3E%3Cellipse cx='430' cy='210' rx='36' ry='18' transform='rotate(-14 430 210)'/%3E%3Cellipse cx='160' cy='435' rx='95' ry='55' transform='rotate(18 160 435)'/%3E%3Cellipse cx='160' cy='435' rx='55' ry='30' transform='rotate(18 160 435)'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .topo-bg-dark {
+      background-color: #1F4E3D;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-width='1.1' stroke-opacity='0.08'%3E%3Cpath d='M-50 90 C 80 30, 180 150, 320 100 C 460 50, 540 130, 650 80'/%3E%3Cpath d='M-50 175 C 90 115, 190 235, 330 180 C 470 125, 550 205, 650 155'/%3E%3Cpath d='M-50 265 C 110 215, 210 330, 350 270 C 490 210, 560 295, 650 245'/%3E%3Cpath d='M-50 360 C 120 320, 220 425, 360 360 C 500 295, 570 385, 650 335'/%3E%3Cpath d='M-50 455 C 100 420, 230 515, 370 450 C 510 385, 580 475, 650 430'/%3E%3Cpath d='M-50 545 C 90 505, 210 595, 355 535 C 500 475, 575 560, 650 520'/%3E%3Cellipse cx='440' cy='180' rx='120' ry='70' transform='rotate(-12 440 180)'/%3E%3Cellipse cx='440' cy='180' rx='75' ry='42' transform='rotate(-12 440 180)'/%3E%3Cellipse cx='440' cy='180' rx='35' ry='18' transform='rotate(-12 440 180)'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    /* Animasi Simulasi Patok */
+    #sim-upper-stake {
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-box: fill-box;
+      transform-origin: center bottom;
+    }
+
+    .stake-shifted #sim-upper-stake {
+      transform: translate(34px, -24px) rotate(13deg);
+    }
+
+    @keyframes quakeShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-5px, 1px) rotate(-1.5deg); }
+      40% { transform: translate(6px, -1px) rotate(1.8deg); }
+      60% { transform: translate(-4px, 2px) rotate(-1.2deg); }
+      80% { transform: translate(4px, -1px) rotate(1.2deg); }
+    }
+
+    .stake-quake #sim-stake-assembly {
+      animation: quakeShake 0.45s ease-in-out 3;
+      transform-box: fill-box;
+      transform-origin: center center;
+    }
+
+    @keyframes pulseWave {
+      0% { r: 8; opacity: 0.9; }
+      100% { r: 42; opacity: 0; }
+    }
+
+    .radar-wave {
+      animation: pulseWave 1.6s ease-out infinite;
+    }
+
+    .radar-wave-delay {
+      animation: pulseWave 1.6s ease-out 0.8s infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand selection:text-white">
+
+  <!-- =====================================================================
+       1. NAVBAR
+  ====================================================================== -->
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-emerald-950/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 md:h-20">
+        <!-- Logo JagaBatas -->
+        <a href="#" class="flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-brand flex items-center justify-center shadow-sm group-hover:bg-brand-dark transition-colors">
+            <!-- Ikon Patok Pintar + Gelombang Sinyal -->
+            <svg class="w-6 h-6 text-white" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9.5 6.5C11.9 4.5 16.1 4.5 18.5 6.5" stroke="#E0A100" stroke-width="2" stroke-linecap="round"/>
+              <path d="M11.5 9C13 7.8 15 7.8 16.5 9" stroke="#E0A100" stroke-width="2" stroke-linecap="round"/>
+              <rect x="11.5" y="11" width="5" height="3.2" rx="1" fill="#E0A100"/>
+              <rect x="12.2" y="14.2" width="3.6" height="6.8" rx="0.8" fill="white"/>
+              <rect x="10.5" y="22.5" width="7" height="2.8" rx="1" fill="white" fill-opacity="0.75"/>
+            </svg>
+          </div>
+          <div>
+            <span class="text-xl font-extrabold tracking-tight text-brand block leading-none">Jaga<span class="text-accent">Batas</span></span>
+            <span class="text-[11px] font-medium text-slate-500 tracking-wide">Smart Boundary Monument</span>
+          </div>
+        </a>
+
+        <!-- Menu Desktop -->
+        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-700">
+          <a href="#masalah" class="hover:text-brand transition-colors">Masalah</a>
+          <a href="#cara-kerja" class="hover:text-brand transition-colors">Cara Kerja</a>
+          <a href="#simulasi" class="hover:text-brand transition-colors">Simulasi</a>
+          <a href="#keunggulan" class="hover:text-brand transition-colors">Keunggulan</a>
+          <a href="#harga" class="hover:text-brand transition-colors">Harga</a>
+          <a href="#tim" class="hover:text-brand transition-colors">Tim</a>
+        </nav>
+
+        <!-- Tombol CTA Desktop + Hamburger Mobile -->
+        <div class="flex items-center gap-3">
+          <a href="#kontak" class="hidden sm:inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-brand-dark font-bold text-sm shadow-sm transition-all">
+            Ajukan Pilot
+          </a>
+          <button id="mobile-menu-btn" type="button" aria-label="Buka menu navigasi" class="md:hidden p-2.5 rounded-xl text-brand hover:bg-brand-light transition-colors">
+            <svg id="icon-open" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <svg id="icon-close" class="w-6 h-6 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dropdown Menu Mobile -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-slate-100 px-4 pt-3 pb-5 space-y-2 shadow-lg">
+      <a href="#masalah" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Masalah Lapangan</a>
+      <a href="#cara-kerja" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Cara Kerja &amp; Desain</a>
+      <a href="#simulasi" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Simulasi Interaktif</a>
+      <a href="#keunggulan" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Keunggulan</a>
+      <a href="#harga" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Daftar Harga</a>
+      <a href="#tim" class="mobile-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-brand-light hover:text-brand">Tim Penyusun</a>
+      <div class="pt-2">
+        <a href="#kontak" class="mobile-link block w-full text-center px-4 py-3 rounded-xl bg-accent hover:bg-accent-hover text-brand-dark font-bold text-sm">
+          Ajukan Pilot / Konsultasi
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       2. HERO SECTION
+  ====================================================================== -->
+  <section class="relative topo-bg-light border-b border-emerald-950/10 pt-10 pb-16 md:pt-16 md:pb-24 overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+        <!-- Kolom Teks Kiri -->
+        <div class="lg:col-span-6 space-y-6">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-brand/20 shadow-xs">
+            <span class="w-2 h-2 rounded-full bg-accent"></span>
+            <span class="text-xs font-semibold text-brand">Inovasi Pertanahan &amp; IoT • Tahap Rencana Pengembangan</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-brand-dark tracking-tight leading-[1.15]">
+            Patok Batas Tanah Pintar yang Bisa <span class="text-brand underline decoration-accent decoration-4 underline-offset-4">Melapor Sendiri</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-slate-600 leading-relaxed">
+            Pemilik lahan luas dan perusahaan perkebunan menerima peringatan seketika di HP saat patok batas digeser, dicabut, atau ketika tanah bergerak akibat gempa dan longsor—dilengkapi catatan waktu dan koordinat sebagai bukti pendukung.
+          </p>
+
+          <!-- Tombol CTA -->
+          <div class="flex flex-col sm:flex-row gap-3.5 pt-1">
+            <a href="#kontak" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm sm:text-base shadow-md transition-all">
+              <span>Ajukan Pilot / Konsultasi</span>
+              <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </a>
+            <a href="#simulasi" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-brand-light text-brand border border-brand/25 font-semibold text-sm sm:text-base transition-all">
+              <svg class="w-4 h-4 text-accent" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+              </svg>
+              <span>Coba Simulasi Patok</span>
+            </a>
+          </div>
+
+          <!-- Ringkasan Spesifikasi Kunci -->
+          <div class="grid grid-cols-3 gap-3 pt-4 border-t border-brand/10">
+            <div class="bg-white/80 rounded-xl p-3 border border-brand/10">
+              <p class="text-xs text-slate-500 font-medium">Desain Kunci</p>
+              <p class="text-sm sm:text-base font-bold text-brand mt-0.5">2 Bagian + Celah 5 cm</p>
+            </div>
+            <div class="bg-white/80 rounded-xl p-3 border border-brand/10">
+              <p class="text-xs text-slate-500 font-medium">Komunikasi Kebun</p>
+              <p class="text-sm sm:text-base font-bold text-brand mt-0.5">LoRaWAN 2–10 km</p>
+            </div>
+            <div class="bg-white/80 rounded-xl p-3 border border-brand/10">
+              <p class="text-xs text-slate-500 font-medium">Perkiraan Baterai*</p>
+              <p class="text-sm sm:text-base font-bold text-brand mt-0.5">8–10 Tahun</p>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">*Perkiraan umur pakai baterai Li-SOCl2 ER34615 berdasarkan perhitungan kapasitas, masih akan diuji pada tahap prototype.</p>
+        </div>
+
+        <!-- Kolom Ilustrasi Teknis Patok & Notifikasi HP Kanan -->
+        <div class="lg:col-span-6">
+          <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-xl border border-brand/15 relative">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-brand bg-brand-light px-3 py-1 rounded-full">Skema Anatomi &amp; Notifikasi</span>
+              <span class="text-xs text-slate-400 font-medium">Kunci Magnetik N52</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+              <!-- Diagram SVG Teknis Patok Dua Bagian -->
+              <div class="sm:col-span-7 bg-brand-soft rounded-2xl p-3 border border-brand/10">
+                <svg viewBox="0 0 340 370" class="w-full h-auto" role="img" aria-label="Diagram struktur patok dua bagian JagaBatas">
+                  <!-- Langit & Sinyal -->
+                  <path d="M 102 28 Q 116 16 130 28" fill="none" stroke="#E0A100" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M 94 20 Q 116 3 138 20" fill="none" stroke="#E0A100" stroke-width="2" stroke-linecap="round" stroke-opacity="0.7"/>
+                  <!-- Antena LoRa -->
+                  <line x1="116" y1="32" x2="116" y2="62" stroke="#1A2421" stroke-width="3" stroke-linecap="round"/>
+                  <text x="155" y="42" font-size="10.5" font-weight="700" fill="#1F4E3D">Antena LoRa</text>
+                  <text x="155" y="54" font-size="9" fill="#475569">920–923 MHz</text>
+                  <line x1="120" y1="45" x2="150" y2="45" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <!-- Kepala Patok Merah IP67 -->
+                  <rect x="98" y="62" width="36" height="6" rx="2" fill="#CBD5E1"/>
+                  <rect x="96" y="68" width="40" height="28" rx="4" fill="#B91C1C"/>
+                  <rect x="108" y="75" width="16" height="14" rx="2" fill="#FFFFFF" fill-opacity="0.9"/>
+                  <text x="116" y="85" font-size="7" font-weight="800" text-anchor="middle" fill="#1F4E3D">QR</text>
+
+                  <text x="155" y="77" font-size="10.5" font-weight="700" fill="#1F4E3D">Kepala Patok IP67</text>
+                  <text x="155" y="89" font-size="9" fill="#475569">Elektronik, baterai, plat QR</text>
+                  <line x1="138" y1="80" x2="150" y2="80" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <!-- 25 cm di atas tanah -->
+                  <rect x="104" y="96" width="24" height="34" fill="#64748B"/>
+                  <line x1="76" y1="96" x2="76" y2="130" stroke="#1F4E3D" stroke-width="1.2"/>
+                  <line x1="72" y1="96" x2="80" y2="96" stroke="#1F4E3D" stroke-width="1.2"/>
+                  <line x1="72" y1="130" x2="80" y2="130" stroke="#1F4E3D" stroke-width="1.2"/>
+                  <text x="68" y="116" font-size="9" font-weight="600" text-anchor="end" fill="#1F4E3D">25 cm</text>
+
+                  <!-- Permukaan Tanah -->
+                  <rect x="18" y="130" width="304" height="225" rx="10" fill="#DDD6C5" fill-opacity="0.55"/>
+                  <rect x="18" y="130" width="304" height="10" fill="#2D6A54"/>
+                  <text x="26" y="124" font-size="9" font-weight="700" fill="#2D6A54">Permukaan Tanah</text>
+
+                  <!-- Badan Patok Bawah Tanah -->
+                  <rect x="104" y="140" width="24" height="104" fill="#57534E"/>
+                  <!-- Kabel Sensor Internal -->
+                  <line x1="116" y1="96" x2="116" y2="244" stroke="#E0A100" stroke-width="1.8" stroke-dasharray="3 2"/>
+
+                  <text x="155" y="175" font-size="10.5" font-weight="700" fill="#1F4E3D">Badan Patok Atas</text>
+                  <text x="155" y="187" font-size="9" fill="#475569">Pipa HDPE Ø11 cm isi beton</text>
+                  <line x1="130" y1="178" x2="150" y2="178" stroke="#64748B" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <!-- Kapsul Sensor Magnet 3D -->
+                  <rect x="104" y="232" width="24" height="14" rx="2" fill="#1F4E3D"/>
+                  <text x="155" y="236" font-size="10.5" font-weight="700" fill="#1F4E3D">Kapsul Sensor Magnet</text>
+                  <text x="155" y="248" font-size="9" fill="#475569">Sensor 3 sumbu &amp; kemiringan</text>
+                  <line x1="130" y1="239" x2="150" y2="239" stroke="#64748B" stroke-width="1" stroke-dasharray="2 2"/>
+
+                  <!-- Celah 5 cm -->
+                  <rect x="92" y="246" width="48" height="14" fill="#FEF7E0" stroke="#E0A100" stroke-width="1" stroke-dasharray="2 2"/>
+                  <text x="155" y="266" font-size="10.5" font-weight="700" fill="#B45309">Celah ±5 cm + Magnet</text>
+                  <text x="155" y="278" font-size="9" fill="#475569">Tanpa sambungan fisik kaku</text>
+                  <line x1="142" y1="255" x2="150" y2="265" stroke="#E0A100" stroke-width="1.2"/>
+
+                  <!-- Magnet Neodymium N52 -->
+                  <rect x="107" y="260" width="18" height="7" rx="1.5" fill="#E0A100"/>
+
+                  <!-- Jangkar Beton -->
+                  <rect x="82" y="267" width="68" height="72" rx="6" fill="#78716C"/>
+                  <text x="116" y="302" font-size="9.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">Jangkar Beton</text>
+                  <text x="116" y="314" font-size="8.5" text-anchor="middle" fill="#F5F5F4">Ø30 × 40 cm</text>
+
+                  <text x="155" y="312" font-size="10.5" font-weight="700" fill="#1F4E3D">Titik Kunci Dalam Tanah</text>
+                  <text x="155" y="324" font-size="9" fill="#475569">Kedalaman 90–130 cm</text>
+                  <line x1="150" y1="315" x2="152" y2="315" stroke="#64748B" stroke-width="1"/>
+                </svg>
+              </div>
+
+              <!-- Mockup Layar HP Peringatan -->
+              <div class="sm:col-span-5">
+                <div class="mx-auto max-w-[235px] rounded-[28px] bg-slate-900 p-2.5 shadow-lg border-2 border-slate-800">
+                  <div class="bg-white rounded-[21px] overflow-hidden">
+                    <!-- Top Bar HP -->
+                    <div class="bg-brand px-3.5 py-2.5 flex items-center justify-between text-white">
+                      <span class="text-xs font-bold tracking-tight">JagaBatas</span>
+                      <span class="text-[10px] bg-white/15 px-2 py-0.5 rounded-full">Live</span>
+                    </div>
+
+                    <div class="p-3 space-y-2.5">
+                      <!-- Kartu Peringatan Merah -->
+                      <div class="rounded-xl bg-red-50 border border-red-200 p-2.5">
+                        <div class="flex items-center gap-1.5">
+                          <span class="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
+                          <span class="text-[10px] font-extrabold text-red-700 uppercase">Peringatan • 2 mnt lalu</span>
+                        </div>
+                        <p class="text-xs font-bold text-slate-900 mt-1">Patok KBN-B-017 bergeser 6 cm</p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Koordinat &amp; waktu tercatat otomatis</p>
+                      </div>
+
+                      <!-- Peta Mini Poligon Kebun -->
+                      <div class="rounded-xl bg-brand-light/70 border border-brand/15 p-2">
+                        <svg viewBox="0 0 160 86" class="w-full h-auto">
+                          <polygon points="34,14 122,12 142,46 126,74 22,70 16,38" fill="#1F4E3D" fill-opacity="0.14" stroke="#1F4E3D" stroke-width="2"/>
+                          <circle cx="34" cy="14" r="3" fill="#1F4E3D"/>
+                          <circle cx="78" cy="13" r="3" fill="#1F4E3D"/>
+                          <circle cx="122" cy="12" r="3" fill="#1F4E3D"/>
+                          <circle cx="142" cy="46" r="3" fill="#1F4E3D"/>
+                          <circle cx="126" cy="74" r="3" fill="#1F4E3D"/>
+                          <circle cx="74" cy="72" r="3" fill="#1F4E3D"/>
+                          <circle cx="22" cy="70" r="3" fill="#1F4E3D"/>
+                          <circle cx="16" cy="38" r="3" fill="#1F4E3D"/>
+                          <!-- Titik Bermasalah -->
+                          <circle cx="134" cy="60" r="5" fill="#DC2626" stroke="#FFFFFF" stroke-width="1.5"/>
+                        </svg>
+                      </div>
+
+                      <!-- Status Ringkas -->
+                      <div class="grid grid-cols-2 gap-1.5 text-left">
+                        <div class="bg-slate-50 rounded-lg p-2 border border-slate-100">
+                          <span class="text-[9px] text-slate-500 block">Patok Aktif</span>
+                          <span class="text-xs font-extrabold text-brand">112 / 113</span>
+                        </div>
+                        <div class="bg-slate-50 rounded-lg p-2 border border-slate-100">
+                          <span class="text-[9px] text-slate-500 block">Tanah Bergerak</span>
+                          <span class="text-xs font-extrabold text-blue-700">1 titik GNSS</span>
+                        </div>
+                      </div>
+
+                      <a href="#simulasi" class="block w-full text-center py-2 rounded-lg bg-accent text-brand-dark font-bold text-[11px] hover:bg-accent-hover transition-colors">
+                        Uji Simulasi Interaktif
+                      </a>
+                    </div>
+                  </div>
+                </div>
+                <p class="text-[11px] text-center text-slate-400 mt-2.5">Ilustrasi antarmuka aplikasi JagaBatas</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       3. MASALAH LAPANGAN
+  ====================================================================== -->
+  <section id="masalah" class="py-16 md:py-24 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <span class="text-xs font-bold uppercase tracking-widest text-accent">01 • Masalah Lapangan</span>
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark mt-2">
+          Batas Kebun Puluhan Kilometer Sulit Diawasi Secara Manual
+        </h2>
+        <p class="text-slate-600 mt-3 text-base leading-relaxed">
+          Berdasarkan <strong>PP 24/1997 Pasal 17</strong>, pemegang hak wajib memasang dan memelihara tanda batas. Memindahkan tanda batas merupakan tindak pidana (<strong>Pasal 505 KUHP baru / UU 1/2023</strong>), namun di lapangan pemilik lahan kerap kesulitan membuktikan kapan dan di mana pergeseran terjadi.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 mt-12 items-center">
+        <!-- Daftar 5 Masalah Utama -->
+        <div class="lg:col-span-6 space-y-4">
+          <div class="p-5 rounded-2xl bg-brand-soft border border-brand/10 flex gap-4">
+            <div class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 font-bold text-sm">01</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-base">Keliling Batas Sangat Panjang &amp; Terpencil</h3>
+              <p class="text-sm text-slate-600 mt-1">Kebun seluas ribuan hektare memiliki garis batas puluhan kilometer yang jauh dari permukiman. Pergeseran patok sering baru diketahui bertahun-tahun kemudian.</p>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-brand-soft border border-brand/10 flex gap-4">
+            <div class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 font-bold text-sm">02</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-base">Patok Konvensional Mudah Dipindah Tanpa Jejak</h3>
+              <p class="text-sm text-slate-600 mt-1">Patok beton biasa dapat dicabut dan digeser beberapa meter tanpa meninggalkan catatan waktu kejadian, sehingga menyulitkan proses pembuktian hukum.</p>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-brand-soft border border-brand/10 flex gap-4">
+            <div class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 font-bold text-sm">03</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-base">Ketergantungan pada Laporan Patroli Manual</h3>
+              <p class="text-sm text-slate-600 mt-1">Pemilik lahan atau kantor pusat yang berada jauh dari kebun bergantung pada laporan lisan di lapangan yang rawan terlambat atau tidak akurat.</p>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-brand-soft border border-brand/10 flex gap-4">
+            <div class="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 font-bold text-sm">04</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-base">Pergeseran Tanah Akibat Gempa &amp; Longsor</h3>
+              <p class="text-sm text-slate-600 mt-1">Bencana geologi seperti gempa bumi, rayapan lereng, dan amblesan tanah menggeser posisi fisik batas tanpa terdeteksi sejak dini.</p>
+            </div>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-amber-50/80 border border-amber-200/80 flex gap-4">
+            <div class="w-10 h-10 rounded-xl bg-accent text-brand-dark flex items-center justify-center shrink-0 font-bold text-sm">05</div>
+            <div>
+              <h3 class="font-bold text-brand-dark text-base">Pelacak Bluetooth (Seperti AirTag) Tidak Berfungsi di Kebun</h3>
+              <p class="text-sm text-slate-600 mt-1">Pelacak konsumen membutuhkan HP orang lain yang kebetulan lewat di dekatnya. Di tengah perkebunan yang sepi, tidak ada jaringan HP umum untuk meneruskan sinyal lokasi.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ilustrasi Peta Penerapan Kebun ±5.000 ha -->
+        <div class="lg:col-span-6">
+          <div class="rounded-3xl bg-brand-soft border border-brand/15 p-6 sm:p-8 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="font-bold text-brand-dark text-lg">Contoh Skema Kebun ±5.000 ha</h3>
+                <p class="text-xs text-slate-500">Keliling batas ±28 km dengan jarak antar patok tiap ±250 m</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-white text-brand text-xs font-semibold border border-brand/15">116 Titik Pantau</span>
+            </div>
+
+            <!-- SVG Peta Poligon Perkebunan -->
+            <div class="bg-white rounded-2xl p-4 border border-brand/10">
+              <svg viewBox="0 0 420 310" class="w-full h-auto" role="img" aria-label="Peta skema cakupan gateway LoRaWAN pada kebun 5000 hektare">
+                <!-- Grid Sawit / Kebun Latar -->
+                <g fill="#1F4E3D" fill-opacity="0.18">
+                  <circle cx="95" cy="95" r="2"/><circle cx="135" cy="95" r="2"/><circle cx="175" cy="95" r="2"/><circle cx="215" cy="95" r="2"/><circle cx="255" cy="95" r="2"/>
+                  <circle cx="75" cy="135" r="2"/><circle cx="115" cy="135" r="2"/><circle cx="155" cy="135" r="2"/><circle cx="195" cy="135" r="2"/><circle cx="235" cy="135" r="2"/><circle cx="275" cy="135" r="2"/>
+                  <circle cx="75" cy="175" r="2"/><circle cx="115" cy="175" r="2"/><circle cx="155" cy="175" r="2"/><circle cx="195" cy="175" r="2"/><circle cx="235" cy="175" r="2"/><circle cx="275" cy="175" r="2"/>
+                  <circle cx="85" cy="215" r="2"/><circle cx="125" cy="215" r="2"/><circle cx="165" cy="215" r="2"/><circle cx="205" cy="215" r="2"/><circle cx="245" cy="215" r="2"/><circle cx="285" cy="215" r="2"/>
+                </g>
+
+                <!-- Lingkaran Jangkauan 3 Gateway LoRaWAN -->
+                <circle cx="175" cy="112" r="88" fill="#E0A100" fill-opacity="0.12" stroke="#E0A100" stroke-width="1" stroke-dasharray="4 3"/>
+                <circle cx="125" cy="195" r="88" fill="#E0A100" fill-opacity="0.12" stroke="#E0A100" stroke-width="1" stroke-dasharray="4 3"/>
+                <circle cx="235" cy="190" r="88" fill="#E0A100" fill-opacity="0.12" stroke="#E0A100" stroke-width="1" stroke-dasharray="4 3"/>
+
+                <!-- Poligon Bidang Kebun -->
+                <polygon points="128,45 276,58 312,154 282,248 54,238 32,118" fill="#1F4E3D" fill-opacity="0.10" stroke="#1F4E3D" stroke-width="2.5"/>
+
+                <!-- Patok Standar di Sepanjang Garis Batas -->
+                <g fill="#1F4E3D">
+                  <circle cx="158" cy="48" r="3.2"/><circle cx="188" cy="50" r="3.2"/><circle cx="218" cy="53" r="3.2"/><circle cx="248" cy="55" r="3.2"/>
+                  <circle cx="286" cy="84" r="3.2"/><circle cx="295" cy="108" r="3.2"/><circle cx="304" cy="132" r="3.2"/>
+                  <circle cx="296" cy="204" r="3.2"/><circle cx="289" cy="226" r="3.2"/>
+                  <circle cx="244" cy="246" r="3.2"/><circle cx="206" cy="245" r="3.2"/><circle cx="168" cy="243" r="3.2"/><circle cx="130" cy="241" r="3.2"/><circle cx="92" cy="240" r="3.2"/>
+                  <circle cx="48" cy="208" r="3.2"/><circle cx="43" cy="178" r="3.2"/><circle cx="38" cy="148" r="3.2"/>
+                  <circle cx="56" cy="100" r="3.2"/><circle cx="80" cy="82" r="3.2"/><circle cx="104" cy="64" r="3.2"/>
+                </g>
+
+                <!-- 3 Titik Pantau GNSS Presisi (Kotak Biru) -->
+                <rect x="270" y="52" width="11" height="11" rx="2" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"/>
+                <rect x="276" y="242" width="11" height="11" rx="2" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"/>
+                <rect x="26" y="112" width="11" height="11" rx="2" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"/>
+
+                <!-- 3 Gateway LoRaWAN (Segitiga Kuning Emas) -->
+                <polygon points="175,102 183,118 167,118" fill="#E0A100" stroke="#1F4E3D" stroke-width="1.5"/>
+                <polygon points="125,185 133,201 117,201" fill="#E0A100" stroke="#1F4E3D" stroke-width="1.5"/>
+                <polygon points="235,180 243,196 227,196" fill="#E0A100" stroke="#1F4E3D" stroke-width="1.5"/>
+
+                <!-- Patok Digeser (Merah + Callout) -->
+                <circle cx="304" cy="178" r="6" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/>
+                <line x1="311" y1="175" x2="334" y2="156" stroke="#DC2626" stroke-width="1.5"/>
+                <rect x="316" y="122" width="96" height="32" rx="6" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1"/>
+                <text x="364" y="136" font-size="9" font-weight="800" text-anchor="middle" fill="#B91C1C">Patok digeser!</text>
+                <text x="364" y="147" font-size="8" text-anchor="middle" fill="#7F1D1D">Notifikasi terkirim</text>
+
+                <!-- Skala 1 km -->
+                <line x1="32" y1="282" x2="82" y2="282" stroke="#1F4E3D" stroke-width="2.5"/>
+                <text x="57" y="296" font-size="9" font-weight="700" text-anchor="middle" fill="#1F4E3D">1 km</text>
+              </svg>
+            </div>
+
+            <!-- Legenda Peta -->
+            <div class="grid grid-cols-2 gap-2.5 mt-4 text-xs text-slate-700">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-brand inline-block shrink-0"></span>
+                <span>Patok pintar (tiap ±250 m)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-xs bg-blue-700 inline-block shrink-0"></span>
+                <span>Titik pantau GNSS presisi</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[11px] border-b-accent inline-block shrink-0"></span>
+                <span>Gateway LoRaWAN surya</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-red-600 inline-block shrink-0"></span>
+                <span>Patok dengan peringatan</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       4. CARA KERJA & DESAIN DUA BAGIAN
+  ====================================================================== -->
+  <section id="cara-kerja" class="py-16 md:py-24 topo-bg-light border-y border-brand/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto">
+        <span class="text-xs font-bold uppercase tracking-widest text-accent">02 • Arsitektur &amp; Cara Kerja</span>
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark mt-2">
+          Kunci Magnetik Dua Bagian &amp; Jaringan Jarak Jauh
+        </h2>
+        <p class="text-slate-600 mt-3 text-base">
+          Begitu patok bagian atas bergeser beberapa milimeter dari jangkar beton di bawahnya, perubahan medan magnet langsung memicu pengiriman laporan hingga ke layar ponsel pemilik.
+        </p>
+      </div>
+
+      <!-- Alur 5 Langkah Visual -->
+      <div class="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Langkah 1 -->
+        <div class="bg-white rounded-2xl p-5 border border-brand/15 shadow-xs relative">
+          <div class="w-9 h-9 rounded-lg bg-red-100 text-red-700 font-extrabold text-sm flex items-center justify-center mb-3">1</div>
+          <h3 class="font-bold text-brand-dark text-base">Patok Digeser</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Patok atas terangkat, miring, atau bergeser beberapa milimeter dari titik kunci jangkar.</p>
+        </div>
+
+        <!-- Langkah 2 -->
+        <div class="bg-white rounded-2xl p-5 border border-brand/15 shadow-xs relative">
+          <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-800 font-extrabold text-sm flex items-center justify-center mb-3">2</div>
+          <h3 class="font-bold text-brand-dark text-base">Sensor Membaca</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Sensor magnet 3 sumbu mendeteksi perubahan arah/kekuatan medan magnet neodymium N52.</p>
+        </div>
+
+        <!-- Langkah 3 -->
+        <div class="bg-white rounded-2xl p-5 border border-brand/15 shadow-xs relative">
+          <div class="w-9 h-9 rounded-lg bg-brand-light text-brand font-extrabold text-sm flex items-center justify-center mb-3">3</div>
+          <h3 class="font-bold text-brand-dark text-base">Sinyal LoRaWAN</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Radio hemat daya (920–923 MHz) mengirim paket data ke gateway bertenaga surya sejauh 2–10 km.</p>
+        </div>
+
+        <!-- Langkah 4 -->
+        <div class="bg-white rounded-2xl p-5 border border-brand/15 shadow-xs relative">
+          <div class="w-9 h-9 rounded-lg bg-brand-light text-brand font-extrabold text-sm flex items-center justify-center mb-3">4</div>
+          <h3 class="font-bold text-brand-dark text-base">Server Menganalisis</h3>
+          <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">Cloud membedakan gangguan patok tunggal, getaran gempa massal, atau pergerakan lereng perlahan.</p>
+        </div>
+
+        <!-- Langkah 5 -->
+        <div class="bg-brand text-white rounded-2xl p-5 shadow-md sm:col-span-2 lg:col-span-1">
+          <div class="w-9 h-9 rounded-lg bg-accent text-brand-dark font-extrabold text-sm flex items-center justify-center mb-3">5</div>
+          <h3 class="font-bold text-white text-base">Notifikasi ke HP</h3>
+          <p class="text-xs text-emerald-100 mt-1.5 leading-relaxed">Peringatan merah terkirim ke aplikasi HP, dasbor web, &amp; WhatsApp/SMS lengkap dengan waktu kejadian.</p>
+        </div>
+      </div>
+
+      <!-- Detail Desain Dua Bagian -->
+      <div class="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl p-6 sm:p-8 border border-brand/15 shadow-xs">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-brand-light text-brand text-xs font-bold mb-3">
+            Bagian Bawah • Titik Kunci
+          </div>
+          <h3 class="text-xl font-extrabold text-brand-dark">Jangkar Beton Dalam (Kedalaman 90–130 cm)</h3>
+          <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+            Berupa silinder beton bertulang berdiameter <strong>Ø30 × 40 cm</strong> yang dicor dan ditanam paling dalam sebagai referensi tetap. Di puncak jangkar tertanam <strong>magnet neodymium N52 Ø30 mm</strong>. Jangkar ini sulit ikut dipindahkan tanpa penggalian alat berat.
+          </p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-6 sm:p-8 border border-brand/15 shadow-xs">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-accent-light text-amber-900 text-xs font-bold mb-3">
+            Bagian Atas • Unit Pintar &amp; Celah ±5 cm
+          </div>
+          <h3 class="text-xl font-extrabold text-brand-dark">Patok Atas Bersensor Tanpa Sambungan Kaku</h3>
+          <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+            Menggunakan pipa HDPE <strong>Ø11 cm isi beton</strong> (panjang 110 cm, muncul 25 cm di atas tanah) yang berdiri terpisah dengan <strong>celah sekitar 5 cm</strong> di atas jangkar. Dasarnya memuat kapsul sensor magnet 3D &amp; kemiringan; kepalanya memuat modul MCU + LoRa, akselerometer, baterai, dan plat QR.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       5. SIMULASI INTERAKTIF
+  ====================================================================== -->
+  <section id="simulasi" class="py-16 md:py-24 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold mb-2">
+            Demo Konsep Interaktif • Simulasi Visual
+          </div>
+          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark">
+            Uji Bagaimana Patok Melapor ke Layar HP
+          </h2>
+          <p class="text-slate-600 mt-2 max-w-2xl text-sm sm:text-base">
+            Tekan tombol <strong>"Geser Patok"</strong> di bawah untuk melihat bagaimana pemisahan celah magnetik memicu sinyal LoRaWAN dan peringatan seketika pada ponsel pemilik. <em>(Catatan: Tampilan ini adalah simulasi demonstrasi cara kerja sistem).</em>
+          </p>
+        </div>
+      </div>
+
+      <div class="rounded-3xl bg-brand-soft border border-brand/15 p-6 sm:p-10 shadow-sm">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+          <!-- Panel Kiri: Visual Patok Interaktif & Tombol Kontrol -->
+          <div class="lg:col-span-7 space-y-6">
+            <div id="sim-stage" class="bg-white rounded-2xl border border-brand/15 p-4 sm:p-6 relative overflow-hidden">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-bold text-brand">ID Patok: KBN-B-017 (Sektor Timur)</span>
+                <span id="sim-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">Status: Aman &amp; Terkunci</span>
+              </div>
+
+              <!-- SVG Interaktif Patok -->
+              <svg viewBox="0 0 420 270" class="w-full max-w-md mx-auto h-auto" role="img" aria-label="Simulasi animasi patok batas JagaBatas">
+                <!-- Latar Langit -->
+                <rect x="0" y="0" width="420" height="115" fill="#F8FAFC"/>
+                <!-- Tanah -->
+                <rect x="0" y="115" width="420" height="155" fill="#E7E0D0"/>
+                <rect x="0" y="115" width="420" height="8" fill="#2D6A54"/>
+
+                <!-- Gateway Mini di Kanan Atas -->
+                <g transform="translate(345, 22)">
+                  <line x1="20" y1="22" x2="20" y2="93" stroke="#475569" stroke-width="3"/>
+                  <polygon points="10,22 30,22 25,12 15,12" fill="#E0A100"/>
+                  <circle cx="20" cy="10" r="3" fill="#1F4E3D"/>
+                  <text x="20" y="106" font-size="9" font-weight="700" text-anchor="middle" fill="#1F4E3D">Gateway</text>
+                </g>
+
+                <!-- Gelombang Sinyal Peringatan (Muncul saat alert) -->
+                <g id="sim-signal-waves" class="hidden">
+                  <circle cx="170" cy="42" r="10" fill="none" stroke="#DC2626" stroke-width="2.5" class="radar-wave"/>
+                  <circle cx="170" cy="42" r="10" fill="none" stroke="#E0A100" stroke-width="2" class="radar-wave-delay"/>
+                  <line x1="185" y1="42" x2="345" y2="34" stroke="#DC2626" stroke-width="2" stroke-dasharray="5 4"/>
+                </g>
+
+                <g id="sim-stake-assembly">
+                  <!-- Jangkar Beton Bawah (Tetap) -->
+                  <rect x="134" y="196" width="72" height="58" rx="6" fill="#78716C"/>
+                  <rect x="160" y="189" width="20" height="7" rx="1.5" fill="#E0A100"/>
+                  <text x="170" y="226" font-size="9.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">Jangkar Tetap</text>
+                  <text x="170" y="238" font-size="8" text-anchor="middle" fill="#F5F5F4">Magnet N52</text>
+
+                  <!-- Zona Celah Magnetik -->
+                  <line x1="125" y1="181" x2="215" y2="181" stroke="#E0A100" stroke-width="1.2" stroke-dasharray="3 3"/>
+                  <text x="118" y="184" font-size="8.5" font-weight="700" text-anchor="end" fill="#B45309">Celah 5 cm</text>
+
+                  <!-- Patok Atas (Bergerak saat simulasi digeser) -->
+                  <g id="sim-upper-stake">
+                    <!-- Antena -->
+                    <line x1="170" y1="24" x2="170" y2="52" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+                    <!-- Kepala Merah -->
+                    <rect x="150" y="52" width="40" height="24" rx="4" fill="#B91C1C"/>
+                    <rect x="163" y="58" width="14" height="12" rx="1.5" fill="#FFFFFF"/>
+                    <!-- Badan Pipa -->
+                    <rect x="158" y="76" width="24" height="86" fill="#57534E"/>
+                    <!-- Kapsul Sensor -->
+                    <rect x="158" y="162" width="24" height="12" rx="2" fill="#1F4E3D"/>
+                    <text x="148" y="102" font-size="8.5" font-weight="700" text-anchor="end" fill="#1F4E3D">Patok Atas</text>
+                  </g>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Tombol Aksi Simulasi -->
+            <div class="flex flex-wrap gap-3">
+              <button id="btn-sim-shift" type="button" class="flex-1 min-w-[160px] px-5 py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+                <span>Geser Patok</span>
+              </button>
+
+              <button id="btn-sim-quake" type="button" class="flex-1 min-w-[160px] px-5 py-3.5 rounded-xl bg-accent hover:bg-accent-hover text-brand-dark font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
+                <span>Simulasi Gempa</span>
+              </button>
+
+              <button id="btn-sim-reset" type="button" class="px-5 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-sm transition-all cursor-pointer">
+                Reset Normal
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Kanan: Layar HP Penerima Notifikasi -->
+          <div class="lg:col-span-5">
+            <div class="mx-auto max-w-[300px] rounded-[34px] bg-slate-900 p-3 shadow-2xl border-4 border-slate-800">
+              <div class="bg-slate-50 rounded-[24px] overflow-hidden">
+                <!-- Header Aplikasi -->
+                <div class="bg-brand px-4 py-3 text-white flex items-center justify-between">
+                  <div>
+                    <p class="text-sm font-extrabold">JagaBatas Monitor</p>
+                    <p class="text-[10px] text-emerald-200">Kebun Sawit Blok Timur (5.000 ha)</p>
+                  </div>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                </div>
+
+                <!-- Kotak Notifikasi Dinamis -->
+                <div class="p-4 space-y-3">
+                  <div id="phone-alert-card" class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 transition-all">
+                    <div class="flex items-center justify-between">
+                      <span id="phone-alert-tag" class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">STATUS NORMAL • TERPANTAU</span>
+                      <span id="phone-alert-time" class="text-[10px] text-slate-500">Baru saja</span>
+                    </div>
+                    <h4 id="phone-alert-title" class="text-sm font-extrabold text-slate-900 mt-1">Semua 113 patok berada di posisi kunci</h4>
+                    <p id="phone-alert-desc" class="text-xs text-slate-600 mt-1 leading-relaxed">
+                      Medan magnet jangkar stabil. Tidak ada pergeseran atau getaran mencurigakan.
+                    </p>
+                  </div>
+
+                  <!-- Log Data Teknis -->
+                  <div class="bg-white rounded-xl p-3 border border-slate-200 space-y-2 text-xs">
+                    <div class="flex justify-between">
+                      <span class="text-slate-500">Medan Magnet N52:</span>
+                      <span id="phone-mag-val" class="font-bold text-emerald-700">Normal (100%)</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-slate-500">Getaran Akselerometer:</span>
+                      <span id="phone-acc-val" class="font-bold text-slate-800">0.01 g (Tenang)</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-slate-500">Bukti Timestamp:</span>
+                      <span id="phone-ts-val" class="font-mono text-[11px] text-slate-700">Tersinkronisasi</span>
+                    </div>
+                  </div>
+
+                  <div class="pt-1">
+                    <p class="text-[10px] text-center text-slate-400">
+                      *Ini adalah simulasi interaktif untuk demonstrasi alur notifikasi.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       6. KEUNGGULAN UTAMA
+  ====================================================================== -->
+  <section id="keunggulan" class="py-16 md:py-24 topo-bg-dark text-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <span class="text-xs font-bold uppercase tracking-widest text-accent">03 • Keunggulan Sistem</span>
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold mt-2">
+          Dirancang Khusus untuk Kondisi Perkebunan &amp; Lahan Luas di Indonesia
+        </h2>
+        <p class="text-emerald-100/90 mt-3 text-base">
+          Menggabungkan prinsip ilmu ukur tanah, pengamanan fisik bawah tanah, dan komunikasi nirkabel jarak jauh hemat energi.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-12">
+        <!-- Card 1 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Peringatan Seketika</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Sensor magnet 3 sumbu mendeteksi pergeseran patok atas walau hanya beberapa milimeter, lalu langsung mengirim alarm merah ke ponsel pemilik dan manajer kebun.
+          </p>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Bukti Digital Berwaktu</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Setiap kejadian tercatat lengkap dengan waktu (timestamp) dan identitas titik patok sebagai bukti pendukung dalam penanganan sengketa atau laporan pemindahan tanda batas.
+          </p>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Catatan Getaran Gempa</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Bila banyak patok bergetar bersamaan sementara kunci magnet jangkar tetap, server mencatat kejadian gempa beserta daftar patok yang perlu diperiksa ulang tim ukur.
+          </p>
+        </div>
+
+        <!-- Card 4 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Pantauan Pergerakan Tanah</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Titik pantau GNSS presisi dua frekuensi dikoreksi jaringan InaCORS (BIG) atau JRSP (ATR/BPN) hingga ketelitian sentimeter untuk mendeteksi rayapan longsor dan amblesan.
+          </p>
+        </div>
+
+        <!-- Card 5 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Mandiri Tanpa HP Orang Lain</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Tidak seperti pelacak Bluetooth yang bergantung pada HP orang lewat, JagaBatas memakai infrastruktur LoRaWAN mandiri bertenaga surya (atau opsi NB-IoT).
+          </p>
+        </div>
+
+        <!-- Card 6 -->
+        <div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-6">
+          <div class="w-11 h-11 rounded-xl bg-accent text-brand-dark flex items-center justify-center mb-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 10.5h.375c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125H21M4.5 10.5H18V15H4.5v-4.5zM3.75 18h15A2.25 2.25 0 0021 15.75v-6a2.25 2.25 0 00-2.25-2.25h-15A2.25 2.25 0 001.5 9.75v6A2.25 2.25 0 003.75 18z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold">Baterai Industri Tahan Lama</h3>
+          <p class="text-sm text-emerald-100/85 mt-2 leading-relaxed">
+            Menggunakan sel Li-SOCl2 ER34615 (19 Ah) dengan <strong>perkiraan umur pakai 8–10 tahun</strong> untuk unit standar (perkiraan ini masih perlu diuji pada tahap prototype).
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       7. HARGA & MODEL LAYANAN
+  ====================================================================== -->
+  <section id="harga" class="py-16 md:py-24 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-3xl mx-auto">
+        <span class="text-xs font-bold uppercase tracking-widest text-accent">04 • Rincian Biaya</span>
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark mt-2">
+          Struktur Harga Perangkat &amp; Layanan Pemantauan
+        </h2>
+        <p class="text-slate-600 mt-3 text-base">
+          Transparan untuk kebutuhan perencanaan anggaran perusahaan perkebunan, pengelola aset, maupun pilot lapangan. Tersedia pula opsi sewa perangkat untuk tahap pilot.
+        </p>
+      </div>
+
+      <!-- 3 Kartu Perangkat Utama -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
+        <!-- Patok Standar -->
+        <div class="rounded-3xl bg-brand-soft border-2 border-brand p-7 flex flex-col justify-between relative shadow-sm">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-brand text-white text-xs font-bold mb-4">Perangkat Utama</span>
+            <h3 class="text-xl font-extrabold text-brand-dark">Patok Pintar Standar</h3>
+            <p class="text-sm text-slate-600 mt-1">Dipasang di sepanjang garis batas (tiap ±250 m).</p>
+            <div class="mt-5 pb-5 border-b border-brand/15">
+              <span class="text-3xl font-extrabold text-brand">Rp2.500.000</span>
+              <span class="text-sm text-slate-500 font-medium"> / unit</span>
+            </div>
+            <ul class="mt-5 space-y-2.5 text-sm text-slate-700">
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Jangkar beton Ø30×40 cm + magnet N52</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Patok atas HDPE Ø11 cm + kapsul sensor 3D</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Akselerometer getaran gempa &amp; radio LoRa</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Baterai ER34615 (perkiraan 8–10 thn, perlu uji)</span>
+              </li>
+            </ul>
+          </div>
+          <a href="#kontak" class="mt-7 block w-full text-center py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold text-sm transition-colors">
+            Konsultasi Kebutuhan Unit
+          </a>
+        </div>
+
+        <!-- Titik Pantau GNSS Presisi -->
+        <div class="rounded-3xl bg-white border border-slate-200 p-7 flex flex-col justify-between shadow-xs">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-blue-50 text-blue-800 text-xs font-bold mb-4">Ketelitian Sentimeter</span>
+            <h3 class="text-xl font-extrabold text-brand-dark">Titik Pantau GNSS Presisi</h3>
+            <p class="text-sm text-slate-600 mt-1">Untuk titik sudut utama &amp; lereng rawan longsor.</p>
+            <div class="mt-5 pb-5 border-b border-slate-100">
+              <span class="text-3xl font-extrabold text-brand-dark">Rp15.000.000</span>
+              <span class="text-sm text-slate-500 font-medium"> / unit</span>
+            </div>
+            <ul class="mt-5 space-y-2.5 text-sm text-slate-700">
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Modul GNSS dua frekuensi (dual-frequency)</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Koreksi InaCORS (BIG) / JRSP (ATR/BPN)</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Panel surya 1 W + baterai LiFePO4</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Grafik pergerakan tanah mingguan</span>
+              </li>
+            </ul>
+          </div>
+          <a href="#kontak" class="mt-7 block w-full text-center py-3 rounded-xl bg-brand-light hover:bg-brand hover:text-white text-brand font-bold text-sm transition-colors">
+            Tanyakan Spesifikasi GNSS
+          </a>
+        </div>
+
+        <!-- Gateway LoRaWAN -->
+        <div class="rounded-3xl bg-white border border-slate-200 p-7 flex flex-col justify-between shadow-xs">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-accent-light text-amber-900 text-xs font-bold mb-4">Infrastruktur Jaringan</span>
+            <h3 class="text-xl font-extrabold text-brand-dark">Gateway LoRaWAN Surya</h3>
+            <p class="text-sm text-slate-600 mt-1">Pusat penerima sinyal patok di area perkebunan.</p>
+            <div class="mt-5 pb-5 border-b border-slate-100">
+              <span class="text-3xl font-extrabold text-brand-dark">Rp30.000.000</span>
+              <span class="text-sm text-slate-500 font-medium"> / unit</span>
+            </div>
+            <ul class="mt-5 space-y-2.5 text-sm text-slate-700">
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Jangkauan sinyal 2–10 km per gateway</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Mandiri dengan panel surya &amp; tiang 6–12 m</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Koneksi backhaul 4G / opsi satelit</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-brand font-bold">✓</span>
+                <span>Mendukung puluhan hingga ratusan patok</span>
+              </li>
+            </ul>
+          </div>
+          <a href="#kontak" class="mt-7 block w-full text-center py-3 rounded-xl bg-brand-light hover:bg-brand hover:text-white text-brand font-bold text-sm transition-colors">
+            Hitung Jumlah Gateway
+          </a>
+        </div>
+      </div>
+
+      <!-- Tabel Layanan Jasa & Berulang -->
+      <div class="mt-10 rounded-3xl bg-brand-soft border border-brand/15 overflow-hidden">
+        <div class="px-6 py-4 bg-brand text-white flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-bold text-base">Biaya Pemasangan, Langganan Aplikasi &amp; Perawatan</h3>
+          <span class="text-xs text-emerald-200">*Seluruh harga merupakan estimasi rencana komersial</span>
+        </div>
+        <div class="divide-y divide-brand/10">
+          <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-white/70">
+            <div>
+              <p class="font-bold text-brand-dark text-sm">Jasa Pemasangan dan Pemetaan</p>
+              <p class="text-xs text-slate-500">Pengecoran jangkar beton, pemasangan patok atas, dan registrasi koordinat</p>
+            </div>
+            <p class="font-extrabold text-brand text-base">Rp150.000 <span class="text-xs font-normal text-slate-500">/ patok</span></p>
+          </div>
+
+          <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-white/40">
+            <div>
+              <p class="font-bold text-brand-dark text-sm">Langganan Aplikasi Pemantauan &amp; Server</p>
+              <p class="text-xs text-slate-500">Dasbor web, peta batas, notifikasi HP/WA/SMS, dan riwayat bukti digital</p>
+            </div>
+            <p class="font-extrabold text-brand text-base">Rp20.000 <span class="text-xs font-normal text-slate-500">/ patok / bulan</span></p>
+          </div>
+
+          <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-white/70">
+            <div>
+              <p class="font-bold text-brand-dark text-sm">Kontrak Perawatan Tahunan</p>
+              <p class="text-xs text-slate-500">Pengecekan berkala perangkat lapangan dan pemeliharaan gateway</p>
+            </div>
+            <p class="font-extrabold text-brand text-base">Rp100.000 <span class="text-xs font-normal text-slate-500">/ patok / tahun</span> + Rp3.000.000 <span class="text-xs font-normal text-slate-500">/ gateway / tahun</span></p>
+          </div>
+
+          <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1 bg-white/40">
+            <div>
+              <p class="font-bold text-brand-dark text-sm">Jasa Penggantian Baterai</p>
+              <p class="text-xs text-slate-500">Penggantian sel baterai industri Li-SOCl2 ER34615 termasuk segel ulang IP67</p>
+            </div>
+            <p class="font-extrabold text-brand text-base">Rp350.000 <span class="text-xs font-normal text-slate-500">/ unit</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       8. TAHAPAN PENGEMBANGAN (12 BULAN)
+  ====================================================================== -->
+  <section id="tahapan" class="py-16 md:py-24 topo-bg-light border-y border-brand/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <span class="text-xs font-bold uppercase tracking-widest text-accent">05 • Peta Jalan Produk</span>
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark mt-2">
+          Tahapan Pengembangan (Rencana 12 Bulan)
+        </h2>
+        <p class="text-slate-600 mt-3 text-base">
+          Saat ini JagaBatas berada pada tahap rencana pengembangan dan rekayasa awal. Kami membuka peluang kemitraan lahan uji coba untuk tahap prototype lapangan dan pilot berbayar.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-12">
+        <!-- Tahap 1 -->
+        <div class="bg-white rounded-2xl p-5 border-t-4 border-accent shadow-xs">
+          <span class="text-xs font-extrabold text-accent uppercase">Bulan 1–2</span>
+          <h3 class="text-lg font-extrabold text-brand-dark mt-1">1. Prototype Meja</h3>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Perakitan sensor magnet 3 sumbu + magnet N52 untuk menguji sensitivitas geseran terkecil dalam menentukan ambang batas peringatan.
+          </p>
+        </div>
+
+        <!-- Tahap 2 -->
+        <div class="bg-white rounded-2xl p-5 border-t-4 border-brand shadow-xs">
+          <span class="text-xs font-extrabold text-brand uppercase">Bulan 3–4</span>
+          <h3 class="text-lg font-extrabold text-brand-dark mt-1">2. Prototype Lapangan</h3>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Pemasangan 5 unit patok pintar dan 1 gateway LoRaWAN di lahan kampus STPN atau kebun mitra uji coba awal.
+          </p>
+        </div>
+
+        <!-- Tahap 3 -->
+        <div class="bg-white rounded-2xl p-5 border-t-4 border-brand shadow-xs">
+          <span class="text-xs font-extrabold text-brand uppercase">Bulan 5–6</span>
+          <h3 class="text-lg font-extrabold text-brand-dark mt-1">3. Uji Ketahanan</h3>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Pengujian terhadap hujan, panas ekstrem, genangan air, percobaan pencabutan paksa, serta pengukuran konsumsi daya baterai nyata.
+          </p>
+        </div>
+
+        <!-- Tahap 4 -->
+        <div class="bg-white rounded-2xl p-5 border-t-4 border-brand shadow-xs">
+          <span class="text-xs font-extrabold text-brand uppercase">Bulan 7–9</span>
+          <h3 class="text-lg font-extrabold text-brand-dark mt-1">4. Pilot Berbayar</h3>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Penerapan 20 unit patok di satu perkebunan menengah sekaligus pengurusan sertifikasi perangkat radio (SDPPI Komdigi) dan HKI.
+          </p>
+        </div>
+
+        <!-- Tahap 5 -->
+        <div class="bg-white rounded-2xl p-5 border-t-4 border-brand-dark shadow-xs sm:col-span-2 lg:col-span-1">
+          <span class="text-xs font-extrabold text-brand-dark uppercase">Bulan 10–12</span>
+          <h3 class="text-lg font-extrabold text-brand-dark mt-1">5. Produksi Awal</h3>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Penyempurnaan desain berdasarkan hasil pilot, produksi batch pertama, dan dimulainya pemasaran B2B ke kebun menengah.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       9. TIM PENYUSUN (POLITEKNIK AGRARIA STPN)
+  ====================================================================== -->
+  <section id="tim" class="py-16 md:py-24 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Header Institusi dengan Logo STPN -->
+      <div class="flex flex-col md:flex-row items-center justify-between gap-6 pb-10 border-b border-slate-200">
+        <div class="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+          <img
+            src="images.jpg"
+            alt="Logo Politeknik Agraria STPN"
+            class="w-20 h-20 object-contain rounded-xl bg-white p-1 border border-slate-200 shadow-xs shrink-0"
+            onerror="this.src='https://placehold.co/120x120/1F4E3D/FFFFFF?text=STPN'"
+          />
+          <div>
+            <span class="text-xs font-bold uppercase tracking-widest text-accent">06 • Tim Pengembang</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-brand-dark mt-1">
+              Kelompok 4 — D-IV Pertanahan
+            </h2>
+            <p class="text-sm sm:text-base text-slate-600 font-medium mt-0.5">
+              Politeknik Agraria, Sekolah Tinggi Pertanahan Nasional (STPN)
+            </p>
+          </div>
+        </div>
+
+        <!-- Kartu Dosen Pengampu -->
+        <div class="bg-brand-soft border border-brand/15 rounded-2xl px-5 py-4 text-center md:text-right flex flex-col sm:flex-row-reverse items-center gap-4">
+          <img
+            src="data:image/jpeg;base64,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"
+            alt="Foto M. Nur Kamila Amrullah, S.Pd., M.M."
+            class="w-24 h-24 object-cover rounded-xl border-2 border-white shadow-xs shrink-0"
+          />
+          <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-brand">Dosen Pengampu</span>
+          <p class="text-base font-extrabold text-brand-dark mt-0.5">M. Nur Kamila Amrullah, S.Pd., M.M.</p>
+          <p class="text-xs text-slate-500">Program Studi Diploma IV Pertanahan</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid 4 Anggota Tim (Menggunakan Foto Asli yang Diunggah) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-10">
+
+        <!-- 1. Fachri Achmad Ananta Pinem -->
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+          <div class="aspect-[4/5] w-full bg-slate-100 overflow-hidden">
+            <img
+              src="WhatsApp Image 2026-12-09 at 21.12.20.jpeg"
+              alt="Fachri Achmad Ananta Pinem"
+              class="w-full h-full object-cover object-top"
+              onerror="this.src='https://placehold.co/400x500/1F4E3D/FFFFFF?text=Fachri+Achmad'"
+            />
+          </div>
+          <div class="p-4 bg-brand-dark text-white">
+            <h3 class="font-bold text-base leading-snug">Fachri Achmad Ananta Pinem</h3>
+            <p class="text-xs text-emerald-200 mt-1">Mahasiswa D-IV Pertanahan • STPN</p>
+          </div>
+        </div>
+
+        <!-- 2. M. Haikal Faiz -->
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+          <div class="aspect-[4/5] w-full bg-slate-100 overflow-hidden">
+            <img
+              src="WhatsApp Image 2026-12-09 at 21.12.31.jpeg"
+              alt="M. Haikal Faiz"
+              class="w-full h-full object-cover object-top"
+              onerror="this.src='https://placehold.co/400x500/1F4E3D/FFFFFF?text=M.+Haikal+Faiz'"
+            />
+          </div>
+          <div class="p-4 bg-brand-dark text-white">
+            <h3 class="font-bold text-base leading-snug">M. Haikal Faiz</h3>
+            <p class="text-xs text-emerald-200 mt-1">Mahasiswa D-IV Pertanahan • STPN</p>
+          </div>
+        </div>
+
+        <!-- 3. Rolando Harsa Anshory -->
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+          <div class="aspect-[4/5] w-full bg-slate-100 overflow-hidden">
+            <img
+              src="WhatsApp Image 2026-12-10 at 15.59.52.jpeg"
+              alt="Rolando Harsa Anshory"
+              class="w-full h-full object-cover object-top"
+              onerror="this.src='https://placehold.co/400x500/1F4E3D/FFFFFF?text=Rolando+Harsa'"
+            />
+          </div>
+          <div class="p-4 bg-brand-dark text-white">
+            <h3 class="font-bold text-base leading-snug">Rolando Harsa Anshory</h3>
+            <p class="text-xs text-emerald-200 mt-1">Mahasiswa D-IV Pertanahan • STPN</p>
+          </div>
+        </div>
+
+        <!-- 4. Farhan Dzaki Al Faridi -->
+        <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-shadow">
+          <div class="aspect-[4/5] w-full bg-slate-100 overflow-hidden">
+            <img
+              src="WhatsApp Image 2026-12-09 at 21.06.33.jpeg"
+              alt="Farhan Dzaki Al Faridi"
+              class="w-full h-full object-cover object-top"
+              onerror="this.src='https://placehold.co/400x500/1F4E3D/FFFFFF?text=Farhan+Dzaki'"
+            />
+          </div>
+          <div class="p-4 bg-brand-dark text-white">
+            <h3 class="font-bold text-base leading-snug">Farhan Dzaki Al Faridi</h3>
+            <p class="text-xs text-emerald-200 mt-1">Mahasiswa D-IV Pertanahan • STPN</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       10. KONTAK & PENGAJUAN PILOT
+  ====================================================================== -->
+  <section id="kontak" class="py-16 md:py-24 topo-bg-light border-t border-brand/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+
+        <!-- Keterangan Kiri -->
+        <div class="lg:col-span-5 space-y-5">
+          <span class="text-xs font-bold uppercase tracking-widest text-accent">07 • Kemitraan &amp; Pilot</span>
+          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-brand-dark">
+            Ajukan Pilot Lapangan atau Konsultasi Pemetaan Batas
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+            Apakah perusahaan perkebunan atau lahan Anda membutuhkan pengawasan patok batas secara berkala? Diskusikan kebutuhan jumlah titik pantau, jangkauan gateway, atau peluang menjadi mitra lokasi uji coba pilot JagaBatas.
+          </p>
+
+          <div class="rounded-2xl bg-white p-5 border border-brand/15 space-y-3">
+            <h3 class="font-bold text-brand-dark text-sm">Siapa yang Cocok Mengajukan Pilot?</h3>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-600">
+              <li class="flex items-start gap-2">
+                <span class="text-accent font-bold">●</span>
+                <span>Perusahaan perkebunan pemegang HGU (sawit, karet, tebu, HTI) dengan keliling batas panjang.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent font-bold">●</span>
+                <span>Pemilik lahan luas perorangan atau pengelola aset yang berdomisili jauh dari lokasi tanah.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent font-bold">●</span>
+                <span>Pengelola kawasan industri, pertambangan, atau lereng rawan pergerakan tanah.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Formulir Pengajuan Pilot Kanan -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-brand/15">
+            <form id="pilot-form" class="space-y-5" novalidate>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label for="nama" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">Nama Lengkap *</label>
+                  <input type="text" id="nama" name="nama" required placeholder="Contoh: Budi Santoso"
+                    class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand" />
+                </div>
+
+                <div>
+                  <label for="instansi" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">Instansi / Perusahaan *</label>
+                  <input type="text" id="instansi" name="instansi" required placeholder="Contoh: PT Agro Nusantara / Perorangan"
+                    class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label for="whatsapp" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">Nomor WhatsApp *</label>
+                  <input type="tel" id="whatsapp" name="whatsapp" required placeholder="Contoh: 081234567890"
+                    class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand" />
+                </div>
+
+                <div>
+                  <label for="luas" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">Perkiraan Luas Lahan (Hektare) *</label>
+                  <input type="text" id="luas" name="luas" required placeholder="Contoh: ±500 ha atau 2.500 ha"
+                    class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand" />
+                </div>
+              </div>
+
+              <div>
+                <label for="pesan" class="block text-xs font-bold uppercase tracking-wide text-slate-700 mb-1.5">Pesan / Kebutuhan Lapangan *</label>
+                <textarea id="pesan" name="pesan" rows="4" required placeholder="Ceritakan kondisi batas lahan Anda, perkiraan keliling batas, atau minat kerja sama pilot..."
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-brand"></textarea>
+              </div>
+
+              <!-- Pesan Umpan Balik Form (Pengganti alert) -->
+              <div id="form-feedback" class="hidden rounded-xl p-4 text-sm"></div>
+
+              <div class="flex flex-col sm:flex-row gap-3 pt-1">
+                <button type="submit" class="flex-1 py-3.5 px-6 rounded-xl bg-brand hover:bg-brand-dark text-white font-bold text-sm shadow-sm transition-all cursor-pointer">
+                  Kirim Permohonan Pilot / Konsultasi
+                </button>
+                <button type="button" id="btn-copy-summary" class="py-3.5 px-5 rounded-xl bg-brand-light hover:bg-emerald-100 text-brand font-semibold text-sm transition-all cursor-pointer">
+                  Salin Ringkasan Data
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       11. FOOTER & PENEGASAN HUKUM / TEKNIS
+  ====================================================================== -->
+  <footer class="bg-brand-dark text-white pt-12 pb-10 border-t border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <!-- Kotak Disclaimer Penting -->
+      <div class="rounded-2xl bg-white/5 border border-white/15 p-5 sm:p-6 mb-10">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-accent mb-2">Catatan Penting &amp; Batasan Hukum</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-emerald-100/85 leading-relaxed">
+          <p>
+            <strong>Status Hukum Batas Tanah:</strong> JagaBatas berfungsi sebagai alat pemantauan kondisi fisik patok di lapangan dan penyedia catatan waktu/lokasi sebagai bukti pendukung. Penetapan batas resmi bidang tanah dan kekuatan pembuktian hak tetap mengacu pada data dan ketentuan resmi <strong>Kementerian Agraria dan Tata Ruang / Badan Pertanahan Nasional (ATR/BPN)</strong>.
+          </p>
+          <p>
+            <strong>Status Pengembangan Produk:</strong> Perangkat JagaBatas saat ini masih berada dalam tahap rencana pengembangan dan rekayasa prototype. Angka umur baterai standar 8–10 tahun merupakan perkiraan teknis berdasarkan kapasitas sel Li-SOCl2 ER34615 dan masih akan diuji lebih lanjut di lapangan.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-emerald-200/80">
+        <div class="flex items-center gap-3">
+          <span class="text-lg font-extrabold text-white">Jaga<span class="text-accent">Batas</span></span>
+          <span>•</span>
+          <span>Kelompok 4 D-IV Pertanahan, Politeknik Agraria STPN</span>
+        </div>
+        <p>© 2026 Tim Pengembang JagaBatas — Yogyakarta, Indonesia.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       JAVASCRIPT INTERAKTIF (MENU MOBILE, SIMULASI PATOK, & FORM KONTAK)
+  ====================================================================== -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. Toggle Menu Mobile
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const iconOpen = document.getElementById('icon-open');
+      const iconClose = document.getElementById('icon-close');
+      const mobileLinks = document.querySelectorAll('.mobile-link');
+
+      function toggleMenu() {
+        const isHidden = mobileMenu.classList.contains('hidden');
+        mobileMenu.classList.toggle('hidden', !isHidden);
+        iconOpen.classList.toggle('hidden', isHidden);
+        iconClose.classList.toggle('hidden', !isHidden);
+      }
+
+      mobileMenuBtn.addEventListener('click', toggleMenu);
+      mobileLinks.forEach(link => {
+        link.addEventListener('click', () => {
+          mobileMenu.classList.add('hidden');
+          iconOpen.classList.remove('hidden');
+          iconClose.classList.add('hidden');
+        });
+      });
+
+      // 2. Logika Simulasi Interaktif Patok
+      const simStage = document.getElementById('sim-stage');
+      const simBadge = document.getElementById('sim-badge');
+      const simWaves = document.getElementById('sim-signal-waves');
+
+      const phoneAlertCard = document.getElementById('phone-alert-card');
+      const phoneAlertTag = document.getElementById('phone-alert-tag');
+      const phoneAlertTime = document.getElementById('phone-alert-time');
+      const phoneAlertTitle = document.getElementById('phone-alert-title');
+      const phoneAlertDesc = document.getElementById('phone-alert-desc');
+      const phoneMagVal = document.getElementById('phone-mag-val');
+      const phoneAccVal = document.getElementById('phone-acc-val');
+      const phoneTsVal = document.getElementById('phone-ts-val');
+
+      const btnShift = document.getElementById('btn-sim-shift');
+      const btnQuake = document.getElementById('btn-sim-quake');
+      const btnReset = document.getElementById('btn-sim-reset');
+
+      function getCurrentTimeLabel() {
+        const now = new Date();
+        return now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+      }
+
+      // Simulasi Geser Patok
+      btnShift.addEventListener('click', () => {
+        simStage.classList.remove('stake-quake');
+        simStage.classList.add('stake-shifted');
+        simWaves.classList.remove('hidden');
+
+        simBadge.textContent = 'Status: PERINGATAN PERGESERAN!';
+        simBadge.className = 'px-2.5 py-1 rounded-full bg-red-100 text-red-700 font-bold';
+
+        phoneAlertCard.className = 'rounded-2xl bg-red-50 border border-red-300 p-3.5 transition-all';
+        phoneAlertTag.textContent = 'PERINGATAN MERAH • GANGGUAN BATAS';
+        phoneAlertTag.className = 'text-[10px] font-extrabold uppercase tracking-wider text-red-700';
+        phoneAlertTime.textContent = 'Baru saja';
+        phoneAlertTitle.textContent = 'Patok KBN-B-017 bergeser 6 cm!';
+        phoneAlertDesc.textContent = 'Medan magnet jangkar N52 terputus dari kapsul sensor. Lokasi dan waktu kejadian telah dikunci di server.';
+
+        phoneMagVal.textContent = 'Menyimpang (-78%)';
+        phoneMagVal.className = 'font-bold text-red-600';
+        phoneAccVal.textContent = '0.42 g (Benturan)';
+        phoneTsVal.textContent = getCurrentTimeLabel();
+      });
+
+      // Simulasi Getaran Gempa
+      btnQuake.addEventListener('click', () => {
+        simStage.classList.remove('stake-shifted', 'stake-quake');
+        void simStage.offsetWidth; // trigger reflow animasi
+        simStage.classList.add('stake-quake');
+        simWaves.classList.remove('hidden');
+
+        simBadge.textContent = 'Status: Getaran Gempa Tercatat';
+        simBadge.className = 'px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold';
+
+        phoneAlertCard.className = 'rounded-2xl bg-amber-50 border border-amber-300 p-3.5 transition-all';
+        phoneAlertTag.textContent = 'CATATAN GEMPA • MULTI-PATOK';
+        phoneAlertTag.className = 'text-[10px] font-extrabold uppercase tracking-wider text-amber-800';
+        phoneAlertTime.textContent = 'Baru saja';
+        phoneAlertTitle.textContent = 'Getaran terdeteksi pada 18 patok bersamaan';
+        phoneAlertDesc.textContent = 'Kunci magnet jangkar tetap stabil. Sistem merekomendasikan inspeksi koordinat pasca-gempa.';
+
+        phoneMagVal.textContent = 'Stabil (Terkunci)';
+        phoneMagVal.className = 'font-bold text-emerald-700';
+        phoneAccVal.textContent = '0.35 g (Getaran Seismik)';
+        phoneTsVal.textContent = getCurrentTimeLabel();
+      });
+
+      // Reset Normal
+      btnReset.addEventListener('click', () => {
+        simStage.classList.remove('stake-shifted', 'stake-quake');
+        simWaves.classList.add('hidden');
+
+        simBadge.textContent = 'Status: Aman & Terkunci';
+        simBadge.className = 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold';
+
+        phoneAlertCard.className = 'rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 transition-all';
+        phoneAlertTag.textContent = 'STATUS NORMAL • TERPANTAU';
+        phoneAlertTag.className = 'text-[10px] font-extrabold uppercase tracking-wider text-emerald-700';
+        phoneAlertTime.textContent = 'Baru saja';
+        phoneAlertTitle.textContent = 'Semua 113 patok berada di posisi kunci';
+        phoneAlertDesc.textContent = 'Medan magnet jangkar stabil. Tidak ada pergeseran atau getaran mencurigakan.';
+
+        phoneMagVal.textContent = 'Normal (100%)';
+        phoneMagVal.className = 'font-bold text-emerald-700';
+        phoneAccVal.textContent = '0.01 g (Tenang)';
+        phoneTsVal.textContent = 'Tersinkronisasi';
+      });
+
+      // 3. Validasi & Pengiriman Formulir Pengajuan Pilot
+      const pilotForm = document.getElementById('pilot-form');
+      const formFeedback = document.getElementById('form-feedback');
+      const btnCopySummary = document.getElementById('btn-copy-summary');
+
+      function showFeedback(message, isError = false) {
+        formFeedback.textContent = message;
+        formFeedback.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+        formFeedback.classList.add('border');
+        if (isError) {
+          formFeedback.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+        } else {
+          formFeedback.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+        }
+      }
+
+      pilotForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nama = document.getElementById('nama').value.trim();
+        const instansi = document.getElementById('instansi').value.trim();
+        const whatsapp = document.getElementById('whatsapp').value.trim();
+        const luas = document.getElementById('luas').value.trim();
+        const pesan = document.getElementById('pesan').value.trim();
+
+        if (!nama || !instansi || !whatsapp || !luas || !pesan) {
+          showFeedback('Mohon lengkapi seluruh kolom bertanda bintang (*) sebelum mengirim permohonan.', true);
+          return;
+        }
+
+        showFeedback(`Terima kasih, ${nama} (${instansi}). Permohonan konsultasi/pilot untuk lahan seluas ${luas} telah tercatat. Tim JagaBatas (Kelompok 4 STPN) akan menghubungi nomor WhatsApp ${whatsapp}.`, false);
+        pilotForm.reset();
+      });
+
+      // Salin Ringkasan Data ke Clipboard
+      btnCopySummary.addEventListener('click', () => {
+        const nama = document.getElementById('nama').value.trim() || '-';
+        const instansi = document.getElementById('instansi').value.trim() || '-';
+        const whatsapp = document.getElementById('whatsapp').value.trim() || '-';
+        const luas = document.getElementById('luas').value.trim() || '-';
+        const pesan = document.getElementById('pesan').value.trim() || '-';
+
+        const text = `Pengajuan Pilot / Konsultasi JagaBatas\nNama: ${nama}\nInstansi: ${instansi}\nWhatsApp: ${whatsapp}\nLuas Lahan: ${luas}\nKebutuhan: ${pesan}`;
+
+        const tempInput = document.createElement('textarea');
+        tempInput.value = text;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+
+        showFeedback('Ringkasan formulir berhasil disalin ke papan klip (clipboard).', false);
+      });
+    });
+  </script>
+</body>
+</html>
